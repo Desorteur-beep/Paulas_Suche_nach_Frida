@@ -797,9 +797,94 @@ function renderBonus(){const c=car,sx=shake?(Math.random()-.5)*shake:0,sy=shake?
  if(state==='pause'){R(0,0,W,H,'rgba(0,0,0,.55)');txtS('PAUSE',W/2,120,22,'#ffcf8a','center',true);txtS('Tippen zum Weiterspielen',W/2,145,11,'#fff','center');}
  if(state==='gameover'){R(0,0,W,H,'rgba(20,0,0,.6)');txtS('Totalschaden!',W/2,110,22,'#ffcf8a','center',true);txtS('Der Twizy muss kurz in die Werkstatt ...',W/2,134,11,'#fff','center');txtS('Tippen, um das Bonus-Level neu zu starten',W/2,156,10,'#ffe9c4','center');}
 }
+/* ---------- Musik ---------- */
+const NB={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+function nf(s){const m=/^([A-G])([#b]?)(\d)$/.exec(s);if(!m)return 0;const n=12*(+m[3]+1)+NB[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0);return 440*Math.pow(2,(n-69)/12);}
+function parseSeq(str){const tk=str.trim().split(/\s+/),out=[];for(let i=0;i<tk.length;i++){const t=tk[i];if(t==='-'||t==='_'){out.push(null);continue;}let d=1;while(tk[i+d]==='_')d++;out.push({f:t.split('+').map(nf),d});}return out;}
+const rep=(s,n)=>Array(n).fill(s).join(' ');
+const hold=n=>n+' _'.repeat(15);
+const gallop=r=>rep(r+' - '+r+' '+r,4);
+const octs=(a,b)=>rep(a+' _ '+b+' _',4);
+const oompah=(r,f)=>rep(r+' - '+f+' -',4);
+const arp=a=>rep(a.join(' '),4);
+const stab=c=>[c,'_','-','-','-','-',c,'_','-','-',c,'_','-','-','-','-'].join(' ');
+const offb=c=>['-','-',c,'-','-','-',c,'-','-','-',c,'-','-','-',c,'-'].join(' ');
+const MUS={
+ // Intro: hektisch, dringlich, abenteuerlich (d-Moll, galoppierender Bass)
+ intro:{bpm:152,vol:.7,dv:.8,
+  voices:[
+   {w:'square',v:.05,lp:900,seq:['D2','Bb1','C2','A1','D2','Bb1','G1','A1'].map(gallop).join(' ')},
+   {w:'square',v:.034,lp:3500,seq:[
+    'A4 _ _ D5 _ _ F5 _ E5 _ D5 _ A4 _ _ _','Bb4 _ _ D5 _ _ F5 _ G5 _ F5 _ D5 _ _ _',
+    'C5 _ _ E5 _ _ G5 _ A5 _ G5 _ E5 _ C5 _','C#5 _ E5 _ A5 _ _ _ G5 _ F5 _ E5 _ C#5 _',
+    'D5 _ _ F5 _ _ A5 _ D6 _ _ _ C6 _ A5 _','Bb5 _ _ A5 _ _ F5 _ D5 _ _ _ F5 _ G5 _',
+    'G5 _ _ Bb5 _ _ A5 _ G5 _ F5 _ E5 _ D5 _','E5 _ C#5 _ E5 _ A5 _ _ _ _ _ A4 - A4 -'].join(' ')},
+   {w:'triangle',v:.035,seq:[['D4','F4','A4','D5'],['Bb3','D4','F4','Bb4'],['C4','E4','G4','C5'],['A3','C#4','E4','A4'],
+    ['D4','F4','A4','D5'],['Bb3','D4','F4','Bb4'],['G3','Bb3','D4','G4'],['A3','C#4','E4','A4']].map(arp).join(' ')}],
+  drums:'k.h.s.hkk.h.s.h.'.repeat(7)+'k.s.s.ssssssssss'},
+ // Vor Level 3: ominös (langsam, Halbtonschritte, Tritonus, Herzschlag)
+ ominous:{bpm:66,vol:.7,dv:.6,
+  voices:[
+   {w:'sawtooth',v:.05,lp:450,seq:[hold('E2'),hold('F2'),hold('E2'),hold('Bb1')].join(' ')},
+   {w:'triangle',v:.028,lp:1200,seq:[hold('G3+B3'),hold('Ab3+C4'),hold('G3+B3'),hold('Bb3+Db4')].join(' ')},
+   {w:'sine',v:.05,leg:1,seq:['B4 _ _ _ - - - - C5 _ _ _ - - - -','- - - - Bb4 _ _ _ - - - - A4 _ _ _',
+    'B4 _ _ _ - - - - C5 _ _ _ - - - -','- - - - F4 _ _ _ E4 _ _ _ _ _ _ _'].join(' ')}],
+  drums:'k..k............'},
+ // Enthüllung Onkel Sven: klar, kämpferisch (e-Moll, Marsch-Rock)
+ fight:{bpm:138,vol:.7,dv:.85,
+  voices:[
+   {w:'square',v:.05,lp:800,seq:[['E2','E3'],['C2','C3'],['D2','D3'],['B1','B2'],['E2','E3'],['C2','C3'],['A1','A2'],['B1','B2']].map(a=>octs(a[0],a[1])).join(' ')},
+   {w:'square',v:.034,lp:3800,seq:[
+    'E5 _ _ _ B4 _ E5 _ G5 _ _ _ F#5 _ E5 _','G5 _ _ _ E5 _ G5 _ C6 _ _ _ B5 _ G5 _',
+    'A5 _ _ _ F#5 _ D5 _ A5 _ B5 _ C6 _ A5 _','B5 _ _ _ _ _ _ _ D#5 _ F#5 _ B5 _ A5 _',
+    'G5 _ _ _ F#5 _ E5 _ B5 _ _ _ G5 _ E5 _','E6 _ _ _ D6 _ C6 _ G5 _ _ _ E5 _ G5 _',
+    'A5 _ _ _ C6 _ B5 _ A5 _ G5 _ F#5 _ E5 _','D#5 _ F#5 _ B5 _ _ _ A5 _ G5 _ F#5 _ D#5 _'].join(' ')},
+   {w:'sawtooth',v:.028,lp:1800,seq:['E3+B3','C3+G3','D3+A3','B2+F#3','E3+B3','C3+G3','A2+E3','B2+F#3'].map(stab).join(' ')}],
+  drums:'c.h.s.hkk.h.s.h.'+'k.h.s.hkk.h.s.h.'.repeat(6)+'k.s.k.s.ssssssss'},
+ // Bosskampf: verspielt (c-Moll, Humpa-Bass, chromatische Läufe)
+ boss:{bpm:168,vol:.7,dv:.7,
+  voices:[
+   {w:'square',v:.055,lp:700,leg:.6,seq:[['C2','G2'],['C2','G2'],['Ab1','Eb2'],['G1','D2'],['C2','G2'],['C2','G2'],['F1','C2'],['G1','D2']].map(a=>oompah(a[0],a[1])).join(' ')},
+   {w:'square',v:.03,lp:4000,leg:.75,seq:[
+    'C5 - Eb5 - G5 - Gb5 - G5 - - - Eb5 - C5 -','D5 - Eb5 - D5 - C5 - B4 _ _ _ G4 - - -',
+    'Ab4 - C5 - Eb5 - Ab5 - G5 - Ab5 - G5 - Eb5 -','D5 _ B4 _ G4 - - - F5 - Eb5 - D5 - B4 -',
+    'C6 - B5 - Bb5 - A5 - Ab5 _ G5 _ - - G5 -','Eb5 - - Eb5 D5 - - D5 C5 - Eb5 - G5 _ _ _',
+    'F5 - Ab5 - C6 - Ab5 - F5 - Ab5 - C6 - Db6 -','B5 _ _ _ D6 _ _ _ G5 - Ab5 - G5 - F5 -'].join(' ')},
+   {w:'triangle',v:.025,leg:.5,seq:['C4+Eb4+G4','C4+Eb4+G4','C4+Eb4+Ab4','B3+D4+G4','C4+Eb4+G4','C4+Eb4+G4','C4+F4+Ab4','B3+D4+F4'].map(offb).join(' ')}],
+  drums:'k.h.s.h.k.h.s.hh'}
+};
+for(const k in MUS)MUS[k].voices.forEach(v=>v.seq=parseSeq(v.seq));
+let mus={name:null,def:null,step:0,next:0,gain:null,outs:null},musPaused=null,NOISE=null;
+function noiseBuf(){if(!NOISE){NOISE=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NOISE.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}return NOISE;}
+function musStop(){if(mus.gain){const g=mus.gain,t=AC.currentTime;try{g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+.35);}catch(e){}setTimeout(()=>{try{g.disconnect();}catch(e){}},900);}
+ mus={name:null,def:null,step:0,next:0,gain:null,outs:null};}
+function musStart(name,step){musStop();const d=MUS[name],g=AC.createGain();g.gain.value=d.vol;g.connect(AC.destination);
+ mus={name,def:d,step:step||0,next:AC.currentTime+.06,gain:g,outs:d.voices.map(v=>{if(!v.lp)return g;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=v.lp;f.connect(g);return f;})};}
+function musNote(out,w,f,t,dur,v){const o=AC.createOscillator(),gn=AC.createGain(),a=Math.min(.1,dur*.4),h=Math.max(a+.002,dur-.04);
+ o.type=w;o.frequency.setValueAtTime(f,t);gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(v,t+.008);gn.gain.linearRampToValueAtTime(v*.65,t+a);gn.gain.setValueAtTime(v*.65,t+h);gn.gain.linearRampToValueAtTime(0,t+dur);
+ o.connect(gn);gn.connect(out);o.start(t);o.stop(t+dur+.02);}
+function musDrum(out,c,t,dv){
+ if(c==='k'||c==='c'){const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);g.gain.setValueAtTime(.3*dv,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(g);g.connect(out);o.start(t);o.stop(t+.17);}
+ if(c==='s'||c==='h'||c==='c'){const P={s:[1800,.13,.13],h:[7000,.045,.04],c:[3500,.1,.9]}[c],src=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();
+  src.buffer=noiseBuf();f.type='highpass';f.frequency.value=P[0];g.gain.setValueAtTime(P[1]*dv,t);g.gain.exponentialRampToValueAtTime(.001,t+P[2]);src.connect(f);f.connect(g);g.connect(out);src.start(t);src.stop(t+P[2]+.02);}}
+function musicWanted(){
+ if(state==='story'&&story){if(story.slides===STORY.intro)return 'intro';
+  if(story.slides===STORY.after2){const s=story.slides[Math.min(story.i,story.slides.length-1)];return s.sven?'fight':'ominous';}return null;}
+ if(state==='play'&&mode==='main'&&arena&&boss&&!boss.dead)return 'boss';
+ return null;}
+function musTick(){if(!AC||AC.state!=='running')return;
+ const want=musicWanted();
+ if(want!==mus.name){if(!want){if(state==='pause'&&mus.name)musPaused={name:mus.name,step:mus.step};musStop();}
+  else{const st=musPaused&&musPaused.name===want?musPaused.step:0;musPaused=null;musStart(want,st);}}
+ if(!mus.def)return;
+ const d=mus.def,sd=60/d.bpm/4,now=AC.currentTime;if(mus.next<now-.2)mus.next=now+.05;
+ while(mus.next<now+.15){const t=mus.next,s=mus.step;
+  d.voices.forEach((v,i)=>{const e=v.seq[s%v.seq.length];if(e)e.f.forEach(f=>{if(f)musNote(mus.outs[i],v.w,f,t,e.d*sd*(v.leg||.9),v.v);});});
+  if(d.drums){const c=d.drums[s%d.drums.length];if(c!=='.')musDrum(mus.gain,c,t,d.dv);}
+  mus.step++;mus.next+=sd;}}
 /* ---------- Loop ---------- */
 let last=performance.now(),acc=0;const STEP=1000/60;
-function loop(now){acc+=Math.min(100,now-last);last=now;while(acc>=STEP){tick();acc-=STEP;}render();requestAnimationFrame(loop);}
+function loop(now){acc+=Math.min(100,now-last);last=now;while(acc>=STEP){tick();acc-=STEP;}try{musTick();}catch(e){}render();requestAnimationFrame(loop);}
 setState('title');requestAnimationFrame(loop);
 window.__game={get state(){return state},get car(){return car},get mode(){return mode},startBonus,get score(){return score},get p(){return p},get enemies(){return enemies},advance,startLevel,get camX(){return camX},kb};
 })();
