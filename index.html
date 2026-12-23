@@ -57,8 +57,32 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AC&&AC.st
 const SFX={jump:['square',320,640,.06,.12],bite:['sawtooth',220,90,.07,.1],bark:['square',460,170,.09,.16],bark2:['sawtooth',180,90,.07,.2],
 hit:['square',170,60,.08,.15],pick:['triangle',800,1400,.07,.1],heal:['triangle',500,900,.08,.25],hurt:['sawtooth',320,70,.1,.3],win:['triangle',520,1040,.09,.6],throw:['triangle',300,150,.05,.15],honk:['square',392,380,.07,.28],honk2:['square',311,300,.06,.28],flash:['triangle',1400,2400,.06,.12],goose:['sawtooth',700,500,.05,.12]};
 function tone(f,d,type,g){if(!AC)return;try{const t=AC.currentTime,o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);gn.gain.setValueAtTime(g,t);gn.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(gn);gn.connect(AC.destination);o.start(t);o.stop(t+d+.03);}catch(e){}}
-function snd(n){if(!AC)return;const s=SFX[n];if(!s)return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=s[0];o.frequency.setValueAtTime(s[1],t);o.frequency.exponentialRampToValueAtTime(s[2],t+s[4]);g.gain.setValueAtTime(s[3],t);g.gain.exponentialRampToValueAtTime(.001,t+s[4]);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+s[4]+.03);}catch(e){}}
+function snd(n){if(!AC)return;if(n==='bark'){bark(false);return;}if(n==='bark2'){bark(true);return;}const s=SFX[n];if(!s)return;try{const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=s[0];o.frequency.setValueAtTime(s[1],t);o.frequency.exponentialRampToValueAtTime(s[2],t+s[4]);g.gain.setValueAtTime(s[3],t);g.gain.exponentialRampToValueAtTime(.001,t+s[4]);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+s[4]+.03);}catch(e){}}
 
+/* ---------- Realistisches Bellen ---------- */
+let SHAPE=null;
+function shapeCurve(){if(!SHAPE){const n=1024;SHAPE=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;SHAPE[i]=Math.tanh(x*3);}}return SHAPE;}
+function bark(big){if(!AC)return;try{
+ const t=AC.currentTime+.005,r=1+(Math.random()-.5)*.14;
+ const f0=(big?210:430)*r,dur=(big?.3:.2)*(1+(Math.random()-.5)*.15);
+ const out=AC.createGain();out.gain.value=big?.32:.28;out.connect(AC.destination);
+ // Stimme: Saegezahn mit typischer Bell-Kontur (kurz hoch, dann abfallend) + Rauheit
+ const o=AC.createOscillator();o.type='sawtooth';
+ o.frequency.setValueAtTime(f0*.75,t);o.frequency.exponentialRampToValueAtTime(f0*1.25,t+.03);o.frequency.exponentialRampToValueAtTime(f0*.6,t+dur);
+ const lfo=AC.createOscillator(),lg=AC.createGain();lfo.frequency.value=big?38:55;lg.gain.value=f0*.08;lfo.connect(lg);lg.connect(o.frequency);
+ const og=AC.createGain();og.gain.value=.7;
+ // Atem/Rauschen fuer das "Wuff"
+ const n=AC.createBufferSource();n.buffer=noiseBuf();const ng=AC.createGain(),nv=big?.5:.35;ng.gain.setValueAtTime(nv,t);ng.gain.exponentialRampToValueAtTime(.01,t+dur*.6);
+ // Saettigung + Huellkurve
+ const sh=AC.createWaveShaper();sh.curve=shapeCurve();
+ const env=AC.createGain();env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(1,t+.012);env.gain.setValueAtTime(1,t+.03);env.gain.exponentialRampToValueAtTime(.3,t+dur*.5);env.gain.exponentialRampToValueAtTime(.001,t+dur);
+ o.connect(og);og.connect(sh);n.connect(ng);ng.connect(sh);sh.connect(env);
+ // Formanten (Maul/Rachen), leicht abfallend wie beim Schliessen des Mauls
+ const fm=big?[[450,3,1],[1100,4,.6],[2400,5,.3]]:[[700,3,1],[1500,4,.6],[2900,5,.3]];
+ for(const [f,q,g] of fm){const b=AC.createBiquadFilter();b.type='bandpass';b.frequency.setValueAtTime(f*1.15,t);b.frequency.exponentialRampToValueAtTime(f*.85,t+dur);b.Q.value=q;const gg=AC.createGain();gg.gain.value=g;env.connect(b);b.connect(gg);gg.connect(out);}
+ const end=t+dur+.05;o.start(t);lfo.start(t);n.start(t,Math.random()*.5);o.stop(end);lfo.stop(end);n.stop(end);
+ setTimeout(()=>{try{out.disconnect();}catch(e){}},(dur+.3)*1000);
+}catch(e){}}
 /* ---------- Helpers ---------- */
 function R(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h);}
 function hr(i){const s=Math.sin(i*127.1+311.7)*43758.5453;return s-Math.floor(s);}
@@ -808,6 +832,10 @@ const octs=(a,b)=>rep(a+' _ '+b+' _',4);
 const oompah=(r,f)=>rep(r+' - '+f+' -',4);
 const arp=a=>rep(a.join(' '),4);
 const stab=c=>[c,'_','-','-','-','-',c,'_','-','-',c,'_','-','-','-','-'].join(' ');
+const bounce=(r,f)=>[r,'_','-','-',f,'-','-','-',r,'_','-','-',f,'-',r,'-'].join(' ');
+const soft=c=>['-','-','-','-',c,'_','-','-','-','-','-','-',c,'_','-','-'].join(' ');
+const sway=(r,f)=>[r,'_','_','_','_','-',f,'_','_','_','_','-'].join(' ');
+const arp6=a=>[a[0],'-',a[1],'-',a[2],'-',a[3],'-',a[1],'-',a[2],'-'].join(' ');
 const offb=c=>['-','-',c,'-','-','-',c,'-','-','-',c,'-','-','-',c,'-'].join(' ');
 const MUS={
  // Intro: hektisch, dringlich, abenteuerlich (d-Moll, galoppierender Bass)
@@ -822,6 +850,36 @@ const MUS={
    {w:'triangle',v:.035,seq:[['D4','F4','A4','D5'],['Bb3','D4','F4','Bb4'],['C4','E4','G4','C5'],['A3','C#4','E4','A4'],
     ['D4','F4','A4','D5'],['Bb3','D4','F4','Bb4'],['G3','Bb3','D4','G4'],['A3','C#4','E4','A4']].map(arp).join(' ')}],
   drums:'k.h.s.hkk.h.s.h.'.repeat(7)+'k.s.s.ssssssssss'},
+ // Level 1: Straßen von Krummwälden – freundlich, verspielt (F-Dur, hüpfender Bass)
+ lvl1:{bpm:108,vol:.55,dv:.3,
+  voices:[
+   {w:'triangle',v:.075,leg:.55,seq:[['F2','C3'],['D2','A2'],['G2','D3'],['C2','G2'],['F2','C3'],['Bb1','F2'],['C2','G2'],['F2','C3'],
+    ['Bb1','F2'],['F2','C3'],['G2','D3'],['C2','G2'],['Bb1','F2'],['F2','C3'],['G2','C2'],['F2','C3']].map(a=>bounce(a[0],a[1])).join(' ')},
+   {w:'square',v:.026,lp:2000,leg:.7,seq:[
+    'F4 - A4 - C5 _ A4 - F5 _ _ - E5 - C5 -','D5 _ _ - C5 - A4 - D5 - F5 - E5 _ D5 -',
+    'Bb4 - D5 - G5 _ F5 - E5 - D5 - Bb4 _ _ -','C5 - E5 - G5 _ _ - Bb4 _ A4 - G4 _ _ -',
+    'A4 - C5 - F5 _ G5 - A5 _ G5 - F5 _ C5 -','D5 - F5 - Bb5 _ _ - A5 - G5 - F5 _ D5 -',
+    'E5 - G5 - C6 _ Bb5 - A5 - G5 - E5 _ G5 -','F5 _ _ - C5 - A4 - F4 _ _ _ - - - -',
+    'D5 _ _ _ C5 - D5 - F5 _ _ _ D5 - Bb4 -','C5 _ _ _ A4 - C5 - F5 _ _ _ - - - -',
+    'Bb4 - A4 - G4 - Bb4 - D5 _ _ - G5 _ F5 -','E5 _ _ _ D5 - C5 - Bb4 _ _ - G4 _ _ -',
+    'D5 - F5 - Bb5 _ _ - F5 - D5 - F5 _ _ -','A5 _ _ - G5 - F5 - C5 _ _ - A4 _ _ -',
+    'Bb4 - D5 - G5 _ F5 - E5 - G5 - C6 _ Bb5 -','A5 _ _ _ F5 - - - F4 - - - - - - -'].join(' ')},
+   {w:'triangle',v:.022,leg:.6,seq:['F3+A3+C4','D3+F3+A3','G3+Bb3+D4','E3+G3+C4','F3+A3+C4','F3+Bb3+D4','E3+G3+Bb3','F3+A3+C4',
+    'F3+Bb3+D4','F3+A3+C4','G3+Bb3+D4','E3+G3+C4','F3+Bb3+D4','F3+A3+C4','G3+Bb3+E4','F3+A3+C4'].map(soft).join(' ')}],
+  drums:'k...h...k...h.h.'},
+ // Level 2: Feldwege nach Bärenbach – ruhig, wiegend, ländlich (G-Dur, 6/8)
+ lvl2:{bpm:99,vol:.55,dv:.25,
+  voices:[
+   {w:'triangle',v:.075,leg:.8,seq:[['G2','D3'],['C3','G2'],['G2','D3'],['D2','A2'],['E2','B2'],['C2','G2'],['D2','A2'],['G2','D2'],
+    ['C3','G2'],['G2','D3'],['A2','E2'],['D2','A2'],['G2','D3'],['E2','B2'],['A2','D2'],['G2','D3']].map(a=>sway(a[0],a[1])).join(' ')},
+   {w:'triangle',v:.06,leg:.9,seq:[
+    'D5 _ _ _ B4 _ G4 _ _ _ B4 _','C5 _ _ _ E5 _ G5 _ _ _ E5 _','D5 _ _ _ B4 _ D5 _ G5 _ B5 _','A5 _ _ _ _ _ F#5 _ _ _ - -',
+    'G5 _ _ _ E5 _ B4 _ _ _ E5 _','E5 _ _ _ G5 _ C6 _ _ _ B5 _','A5 _ G5 _ F#5 _ E5 _ _ _ F#5 _','G5 _ _ _ _ _ - - - D5 _ _',
+    'E5 _ _ _ D5 _ C5 _ _ _ E5 _','D5 _ _ _ B4 _ G4 _ _ _ _ _','C5 _ _ _ E5 _ A5 _ _ _ G5 _','F#5 _ _ _ E5 _ D5 _ _ _ _ _',
+    'B4 _ _ _ D5 _ G5 _ _ _ A5 _','B5 _ _ _ A5 _ G5 _ _ _ E5 _','C5 _ _ _ E5 _ D5 _ _ _ F#5 _','G5 _ _ _ _ _ _ _ _ _ - -'].join(' ')},
+   {w:'sine',v:.035,leg:.5,seq:[['G3','B3','D4','G4'],['G3','C4','E4','G4'],['G3','B3','D4','G4'],['F#3','A3','D4','F#4'],['G3','B3','E4','G4'],['G3','C4','E4','G4'],['F#3','A3','D4','F#4'],['G3','B3','D4','G4'],
+    ['G3','C4','E4','G4'],['G3','B3','D4','G4'],['A3','C4','E4','A4'],['F#3','A3','D4','F#4'],['G3','B3','D4','G4'],['G3','B3','E4','G4'],['A3','C4','D4','F#4'],['G3','B3','D4','G4']].map(arp6).join(' ')}],
+  drums:'k.....h.....'},
  // Vor Level 3: ominös (langsam, Halbtonschritte, Tritonus, Herzschlag)
  ominous:{bpm:66,vol:.7,dv:.6,
   voices:[
@@ -871,6 +929,7 @@ function musicWanted(){
  if(state==='story'&&story){if(story.slides===STORY.intro)return 'intro';
   if(story.slides===STORY.after2){const s=story.slides[Math.min(story.i,story.slides.length-1)];return s.sven?'fight':'ominous';}return null;}
  if(state==='play'&&mode==='main'&&arena&&boss&&!boss.dead)return 'boss';
+ if(state==='play'&&mode==='main'&&p&&!p.dying){if(lvl===0)return 'lvl1';if(lvl===1)return 'lvl2';}
  return null;}
 function musTick(){if(!AC||AC.state!=='running')return;
  const want=musicWanted();
